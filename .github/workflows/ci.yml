@@ -1,0 +1,117 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1" # the one-hour fuzz run
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  NIGHTLY: nightly-2026-12-27
+  ESP_RUST: "1.100.0.0"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - run: cargo test --workspace --all-features
+      - name: Each feature alone
+        run: |
+          cargo check -p perilune-core --no-default-features
+          cargo check -p perilune-core --no-default-features --features json
+          cargo check -p perilune-core --no-default-features --features query
+          cargo check -p perilune --no-default-features
+      - run: cargo doc --workspace --all-features --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+  miri:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: rustup toolchain install $NIGHTLY --profile minimal -c miri -c rust-src
+      - uses: Swatinem/rust-cache@v2
+      - name: Router slot, then whole connections
+        # The skipped tests repeat one connection for every split position.
+        run: |
+          cargo +$NIGHTLY miri test -p perilune-core --lib -- router
+          cargo +$NIGHTLY miri test -p perilune-core --test serve -- --skip pipelining --skip wrapped
+        env:
+          MIRIFLAGS: -Zmiri-strict-provenance
+
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [parse_head, connection]
+    steps:
+      - uses: actions/checkout@v6
+      - run: rustup toolchain install $NIGHTLY --profile minimal
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fuzz
+      - run: cargo install cargo-fuzz --version 0.13.2 --locked
+      - name: One minute, or one hour on schedule
+        run: |
+          mkdir -p fuzz/corpus/${{ matrix.target }}
+          cargo +$NIGHTLY fuzz run ${{ matrix.target }} fuzz/corpus/${{ matrix.target }} fuzz/seeds -- \
+            -dict=fuzz/http.dict -max_len=4096 \
+            -max_total_time=${{ github.event_name == 'schedule' && 3600 || 60 }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: fuzz/artifacts
+
+  firmware:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { chip: esp32c3, target: riscv32imc-unknown-none-elf, size: true }
+          - { chip: esp32c6, target: riscv32imac-unknown-none-elf, size: true }
+          - { chip: esp32s3, target: xtensa-esp32s3-none-elf, size: true, toolchain: +esp }
+          - { chip: esp32, target: xtensa-esp32-none-elf, toolchain: +esp }
+    env:
+      # Without an SSID the compiler removes the Wi-Fi code and the size is wrong.
+      WIFI_SSID: placeholder
+      WIFI_PASSWORD: placeholder
+    steps:
+      - uses: actions/checkout@v6
+      - uses: esp-rs/xtensa-toolchain@v1.5
+        if: matrix.toolchain
+        with:
+          version: ${{ env.ESP_RUST }}
+          buildtargets: ${{ matrix.chip }}
+          default: false
+          ldproxy: false
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            examples
+            benches/size
+      - name: Build the examples
+        working-directory: examples
+        run: cargo ${{ matrix.toolchain }} build --release --target ${{ matrix.target }} --features ${{ matrix.chip }}
+      - name: Size report
+        run: |
+          set -o pipefail
+          python3 benches/size/run.py --firmware examples/target/${{ matrix.target }}/release/{hello,json} \
+            | tee -a $GITHUB_STEP_SUMMARY
+          echo >> $GITHUB_STEP_SUMMARY
+          if [ -n "${{ matrix.size }}" ]; then
+            python3 benches/size/run.py --check --target ${{ matrix.target }} | tee -a $GITHUB_STEP_SUMMARY
+          fi

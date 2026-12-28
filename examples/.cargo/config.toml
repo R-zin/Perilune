@@ -1,0 +1,22 @@
+[alias]
+# cargo c3 --bin hello       builds and flashes, then shows the log
+c3 = "run --release --target riscv32imc-unknown-none-elf --features esp32c3"
+c6 = "run --release --target riscv32imac-unknown-none-elf --features esp32c6"
+# These two need `cargo +esp s3 …` and the esp toolchain from espup.
+s3 = "run --release --target xtensa-esp32s3-none-elf --features esp32s3"
+esp32 = "run --release --target xtensa-esp32-none-elf --features esp32"
+
+[target.riscv32imc-unknown-none-elf]
+runner = "espflash flash --monitor --chip esp32c3"
+[target.riscv32imac-unknown-none-elf]
+runner = "espflash flash --monitor --chip esp32c6"
+[target.xtensa-esp32s3-none-elf]
+runner = "espflash flash --monitor --chip esp32s3"
+rustflags = ["-C", "link-arg=-nostartfiles"]
+[target.xtensa-esp32-none-elf]
+runner = "espflash flash --monitor --chip esp32"
+rustflags = ["-C", "link-arg=-nostartfiles"]
+
+# Used by the esp toolchain. Stable Rust ignores it and uses its prebuilt `core`.
+[unstable]
+build-std = ["core", "alloc"]

@@ -1,0 +1,7 @@
+aGET /q?n=1&text=a%20b HTTP/1.1
+Host: a
+Connection: keep-alive
+
+HEAD /p/1/x HTTP/1.1
+Host: a
+

@@ -1,0 +1,34 @@
+[package]
+name = "perilune-core"
+description = "Sans-IO HTTP/1.1 parser, table router and single-commit response writer for Perilune"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+categories.workspace = true
+keywords.workspace = true
+
+[features]
+default = ["json", "query"]
+## `Json<T>` extractor and reply.
+json = ["dep:serde", "dep:serde-json-core"]
+## `Query<T>` extractor.
+query = ["dep:serde"]
+## In-memory transport for running a server inside `cargo test`. Needs `std`.
+host = []
+
+[dependencies]
+serde = { workspace = true, optional = true }
+serde-json-core = { workspace = true, optional = true }
+
+[dev-dependencies]
+perilune-core = { path = ".", features = ["host"] }
+serde = { workspace = true, features = ["derive"] }
+heapless = { version = "0.9", features = ["serde"] }
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

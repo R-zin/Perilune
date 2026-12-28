@@ -1,0 +1,31 @@
+[package]
+name = "perilune-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+httparse = "1.10"
+heapless = { version = "0.9", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+perilune-core = { path = "../crates/perilune-core", features = ["host"] }
+
+[[bin]]
+name = "parse_head"
+path = "fuzz_targets/parse_head.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "connection"
+path = "fuzz_targets/connection.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]

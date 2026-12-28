@@ -1,0 +1,23 @@
+[package]
+name = "perilune-size"
+description = "Flash cost of the core per route: a server on a stub transport, linked without a HAL"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[features]
+routes10 = []
+routes30 = ["routes10"]
+routes60 = ["routes30"]
+
+[dependencies]
+perilune-core = { path = "../../crates/perilune-core", default-features = false }
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"
+
+[workspace]

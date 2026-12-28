@@ -1,0 +1,31 @@
+[workspace]
+resolver = "3"
+members = ["crates/perilune", "crates/perilune-core", "crates/perilune-embassy"]
+# Firmware and size builds need their own targets and profiles; fuzz needs nightly.
+exclude = ["examples", "benches", "fuzz"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/R-zin/Perilune"
+categories = ["embedded", "no-std::no-alloc", "web-programming::http-server", "asynchronous"]
+keywords = ["http", "esp32", "embassy", "server", "no_std"]
+
+[workspace.dependencies]
+perilune-core = { version = "0.1.0", path = "crates/perilune-core", default-features = false }
+perilune-embassy = { version = "0.1.0", path = "crates/perilune-embassy", default-features = false }
+embassy-net = { version = "0.9.1", default-features = false }
+embassy-time = { version = "0.5.1", default-features = false }
+serde = { version = "1.0.229", default-features = false }
+serde-json-core = { version = "0.7", default-features = false }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+mem_forget = "deny"
+undocumented_unsafe_blocks = "deny"

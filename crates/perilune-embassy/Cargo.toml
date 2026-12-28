@@ -1,0 +1,35 @@
+[package]
+name = "perilune-embassy"
+description = "embassy-net transport for the Perilune HTTP server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+categories.workspace = true
+keywords.workspace = true
+
+[features]
+# embassy-net does not build without a medium and an IP version.
+default = ["medium-ethernet", "ipv4"]
+## Ethernet frames, as Wi-Fi drivers use them.
+medium-ethernet = ["embassy-net/medium-ethernet"]
+## Serve over IPv4.
+ipv4 = ["embassy-net/proto-ipv4"]
+## Serve over IPv6.
+ipv6 = ["embassy-net/proto-ipv6"]
+
+[dependencies]
+perilune-core.workspace = true
+embassy-net = { workspace = true, features = ["tcp"] }
+embassy-time.workspace = true
+
+[dev-dependencies]
+perilune-core = { workspace = true, features = ["host"] }
+embassy-net = { workspace = true, features = ["tcp", "medium-ip", "proto-ipv4"] }
+embassy-net-driver = "0.2"
+embassy-time = { workspace = true, features = ["std", "generic-queue-16"] }
+embassy-futures = "0.1"
+
+[lints]
+workspace = true

@@ -1,0 +1,35 @@
+[package]
+name = "perilune"
+description = "HTTP, close to the metal: a no_std HTTP server for ESP32 on Embassy"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+categories.workspace = true
+keywords.workspace = true
+
+[features]
+default = ["json", "query", "embassy", "ipv4"]
+## `Json<T>` extractor and reply.
+json = ["perilune-core/json"]
+## `Query<T>` extractor.
+query = ["perilune-core/query"]
+## `Server` on embassy-net, for Ethernet-framed drivers such as Wi-Fi.
+embassy = ["dep:perilune-embassy", "perilune-embassy/medium-ethernet"]
+## IPv4, with `embassy`.
+ipv4 = ["perilune-embassy?/ipv4"]
+## IPv6, with `embassy`.
+ipv6 = ["perilune-embassy?/ipv6"]
+## In-memory transport for `cargo test`. Needs `std`.
+host = ["perilune-core/host"]
+
+[dependencies]
+perilune-core.workspace = true
+perilune-embassy = { workspace = true, optional = true }
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
