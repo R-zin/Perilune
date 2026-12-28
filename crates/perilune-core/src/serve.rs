@@ -76,14 +76,21 @@ pub async fn serve_connection<T: Transport, S: 'static, const N: usize>(
     scratch: &mut [u8],
 ) -> Stats {
     let mut conn = Conn { t: transport, stats: Stats::default() };
-    match serve(&mut conn, routes, state, limits, buf, scratch).await {
+    let end = match serve(&mut conn, routes, state, limits, buf, scratch).await {
+        Ok(Some(status)) => conn.refuse(status).await,
+        Ok(None) => Ok(()),
+        Err(e) => Err(e),
+    };
+    match end {
         Ok(()) => conn.t.close().await,
         Err(_) => conn.t.abort(),
     }
     conn.stats
 }
 
-/// `Ok` asks for a graceful close, `Err` for a reset.
+/// `Ok` asks for a graceful close, after a refusal if there is a status, and
+/// `Err` for a reset. The caller sends the refusal, because each place that
+/// awaits a send adds about 400 bytes of flash.
 async fn serve<T: Transport, S: 'static, const N: usize>(
     conn: &mut Conn<'_, T>,
     routes: &'static [Route<S, N>],
@@ -91,10 +98,10 @@ async fn serve<T: Transport, S: 'static, const N: usize>(
     limits: &Limits,
     buf: &mut [u8],
     scratch: &mut [u8],
-) -> Result<(), IoError> {
+) -> Result<Option<StatusCode>, IoError> {
     if buf.is_empty() {
         // Nothing could ever be read into it.
-        return conn.refuse(StatusCode::INTERNAL_SERVER_ERROR).await;
+        return Ok(Some(StatusCode::INTERNAL_SERVER_ERROR));
     }
     let limits = Limits { head_bytes: limits.head_bytes.min(buf.len()), ..*limits };
     let mut slot = Slot::<N>::new();
@@ -111,17 +118,17 @@ async fn serve<T: Transport, S: 'static, const N: usize>(
             match parser.advance(&buf[..filled]) {
                 Ok(Some(head)) => break head,
                 Ok(None) => {}
-                Err(e) => return conn.refuse(e.status()).await,
+                Err(e) => return Ok(Some(e.status())),
             }
             // There is room: the parser fails before `filled` reaches the end.
             match conn.read(buf, &mut filled).await {
                 Ok(()) => {}
                 Err(IoError::TimedOut) if filled > 0 => {
-                    return conn.refuse(StatusCode::REQUEST_TIMEOUT).await;
+                    return Ok(Some(StatusCode::REQUEST_TIMEOUT));
                 }
                 // Nothing was asked, so there is nothing to answer.
-                Err(IoError::TimedOut) => return Ok(()),
-                Err(IoError::Closed) if filled == 0 => return Ok(()),
+                Err(IoError::TimedOut) => return Ok(None),
+                Err(IoError::Closed) if filled == 0 => return Ok(None),
                 Err(e) => return Err(e),
             }
             if idle {
@@ -132,7 +139,7 @@ async fn serve<T: Transport, S: 'static, const N: usize>(
 
         let end = head.len + head.content_length;
         if end > buf.len() {
-            return conn.refuse(StatusCode::CONTENT_TOO_LARGE).await;
+            return Ok(Some(StatusCode::CONTENT_TOO_LARGE));
         }
         if filled < end {
             let len = end - filled;
@@ -154,7 +161,7 @@ async fn serve<T: Transport, S: 'static, const N: usize>(
                 match conn.read(buf, &mut filled).await {
                     Ok(()) => {}
                     Err(IoError::TimedOut) => {
-                        return conn.refuse(StatusCode::REQUEST_TIMEOUT).await;
+                        return Ok(Some(StatusCode::REQUEST_TIMEOUT));
                     }
                     Err(e) => return Err(e),
                 }
@@ -178,7 +185,7 @@ async fn serve<T: Transport, S: 'static, const N: usize>(
         };
         conn.send(&Response::new(&reply, body, head.method, connection)).await?;
         if !head.keep_alive {
-            return Ok(());
+            return Ok(None);
         }
         buf.copy_within(end..filled, 0);
         filled -= end;

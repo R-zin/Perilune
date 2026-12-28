@@ -84,10 +84,10 @@ includes 51,232 for four workers and 36,864 for part of the driver's heap.
 
 | Chip | Flash | Static RAM |
 | --- | --- | --- |
-| C3 | 491,890 | 183,968 |
-| C6 | 580,222 | 188,484 |
-| S3 | 488,197 | 186,520 |
-| ESP32 | 517,733 | 221,224 |
+| C3 | 491,412 | 183,944 |
+| C6 | 579,744 | 188,468 |
+| S3 | 487,361 | 186,496 |
+| ESP32 | 516,901 | 221,200 |
 
 Reproduce it with `python3 benches/size/run.py --firmware <ELF file>`.
 
