@@ -35,3 +35,12 @@
 pub use perilune_core::*;
 #[cfg(feature = "embassy")]
 pub use perilune_embassy::{Buffers, Config, Server, SocketTransport, Timeouts};
+
+/// Compiles and runs the examples of the guides.
+#[cfg(doctest)]
+mod guides {
+    #[doc = include_str!("../../../docs/guides/routing.md")]
+    struct Routing;
+    #[doc = include_str!("../../../docs/guides/json.md")]
+    struct Json;
+}

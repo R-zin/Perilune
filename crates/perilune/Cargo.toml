@@ -28,6 +28,10 @@ host = ["perilune-core/host"]
 perilune-core.workspace = true
 perilune-embassy = { workspace = true, optional = true }
 
+[dev-dependencies]
+heapless = { version = "0.9", features = ["serde"] }
+serde = { workspace = true, features = ["derive"] }
+
 [lints]
 workspace = true
 
